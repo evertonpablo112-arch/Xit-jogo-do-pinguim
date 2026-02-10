@@ -1,0 +1,155 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+local TweenService = game:GetService("TweenService")
+
+local GUI_NAME = "PinguimDashMaster"
+if PlayerGui:FindFirstChild(GUI_NAME) then PlayerGui[GUI_NAME]:Destroy() end
+
+-- 1. SONS
+local function playSound(id, volume)
+	local s = Instance.new("Sound")
+	s.SoundId = "rbxassetid://" .. id
+	s.Volume = volume or 0.5
+	s.Parent = LocalPlayer.Character or workspace
+	s:Play()
+	game:GetService("Debris"):AddItem(s, 2)
+end
+
+-- 2. INTERFACE ESTILIZADA
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = GUI_NAME
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = PlayerGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 260, 0, 190)
+MainFrame.Position = UDim2.new(0.5, -130, 0.5, -95)
+MainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+-- Cantos e Borda Neon
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 20)
+local Stroke = Instance.new("UIStroke", MainFrame)
+Stroke.Thickness = 4
+Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+Stroke.Color = Color3.fromRGB(255, 255, 255)
+
+local Grad = Instance.new("UIGradient", MainFrame)
+Grad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 255, 255))
+})
+
+-- BOTÃO FECHAR (X) COM EFEITO
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.Text = "×"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.FredokaOne
+CloseBtn.TextSize = 28
+CloseBtn.Parent = MainFrame
+
+CloseBtn.MouseButton1Click:Connect(function()
+	playSound(6895079857, 0.6) -- Som de fechar
+	ScreenGui:Destroy()
+end)
+
+-- TÍTULO
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.BackgroundTransparency = 1
+Title.Text = "PINGUIM HUD"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.FredokaOne
+Title.TextSize = 22
+Title.Parent = MainFrame
+
+-- CAMPO DE FORÇA (CAIXA DE TEXTO)
+local InputBox = Instance.new("TextBox")
+InputBox.Size = UDim2.new(0.4, 0, 0, 45)
+InputBox.Position = UDim2.new(0.3, 0, 0.35, 0)
+InputBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+InputBox.Text = "5"
+InputBox.Font = Enum.Font.FredokaOne
+InputBox.TextSize = 28
+InputBox.TextColor3 = Color3.fromRGB(0, 150, 200)
+InputBox.Parent = MainFrame
+Instance.new("UICorner", InputBox).CornerRadius = UDim.new(0, 12)
+
+-- BOTÃO LANÇAR (COM EFEITO DE TWEEN)
+local Btn = Instance.new("TextButton")
+Btn.Size = UDim2.new(0.8, 0, 0, 55)
+Btn.Position = UDim2.new(0.1, 0, 0.65, 0)
+Btn.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+Btn.Text = "IMPULSIONAR!"
+Btn.Font = Enum.Font.FredokaOne
+Btn.TextColor3 = Color3.new(1,1,1)
+Btn.TextSize = 24
+Btn.Parent = MainFrame
+Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 15)
+
+local BtnStroke = Instance.new("UIStroke", Btn)
+BtnStroke.Thickness = 2
+BtnStroke.Color = Color3.fromRGB(255, 255, 255)
+
+-- 3. LÓGICA DE FÍSICA E ANIMAÇÕES
+Btn.MouseButton1Click:Connect(function()
+	local char = LocalPlayer.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChild("Humanoid")
+	
+	if hrp and hum then
+		local nivel = tonumber(InputBox.Text) or 1
+		nivel = math.clamp(nivel, 1, 10)
+		InputBox.Text = tostring(nivel)
+
+		-- Som de clique e Vosh
+		playSound(452267918, 0.5) -- Clique
+		playSound(138090511, 0.4) -- Vosh/Vento
+		
+		-- Animação do botão (Encolhe e volta)
+		Btn:TweenSize(UDim2.new(0.75, 0, 0, 50), "Out", "Back", 0.1, true)
+		task.delay(0.1, function()
+			Btn:TweenSize(UDim2.new(0.8, 0, 0, 55), "Out", "Back", 0.1, true)
+		end)
+
+		-- Impulso Suave
+		local forcaCalibrada = 40 -- Ajustado para ser mais fraco como pediu
+		local direcaoCam = Camera.CFrame.LookVector
+		local direcaoFinal = Vector3.new(direcaoCam.X, 0.12, direcaoCam.Z).Unit
+		
+		hum.Sit = true
+		hrp:ApplyImpulse(direcaoFinal * (nivel * forcaCalibrada) * hrp.AssemblyMass)
+	end
+end)
+
+-- 4. SISTEMA DE ARRASTAR PREMIUM
+local UserInputService = game:GetService("UserInputService")
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+MainFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = MainFrame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then dragging = false end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		update(input)
+	end
+end)
